@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg libgomp1 libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
 
+# The release asset keeps the "v" in its name, and the archive unpacks into a
+# versioned directory (basalt-v0.7.1-linux-x64/), so strip one path component.
 RUN curl -fL --retry 3 -o /tmp/basalt.tgz \
       "https://github.com/${BASALT_REPO}/releases/download/${BASALT_VERSION}/basalt-${BASALT_VERSION}-linux-x64.tar.gz" \
  && mkdir -p /opt/basalt && tar -xzf /tmp/basalt.tgz -C /opt/basalt --strip-components=1 && rm -f /tmp/basalt.tgz \
@@ -30,6 +32,10 @@ RUN curl -fL --retry 3 -o /tmp/basalt.tgz \
 # The converter runs in its own venv; the archive's venv at /opt/basalt/.venv stays untouched.
 RUN python3 -m venv /opt/convert/venv \
  && /opt/convert/venv/bin/pip install --no-cache-dir -r /opt/basalt/src/requirements.txt
+
+# The serve runtime uses system python (bin/basalt → serve module), not the converter
+# venv, so install the same requirements into system python too (break-system-packages).
+RUN pip3 install --break-system-packages --no-cache-dir -r /opt/basalt/src/requirements.txt
 
 # Olares runs workloads as uid 1000: the engine, its venv and the converter write
 # nothing under /opt, so read+execute is enough, and /data belongs to uid 1000.
